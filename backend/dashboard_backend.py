@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import importlib.util
 from datetime import datetime
 from pathlib import Path
 
@@ -84,6 +85,18 @@ _model_cache = {}
 _transformer_cache = {}
 _mongo_client = None
 _mongo_database = None
+
+
+def missing_prediction_runtime():
+    required_modules = ("torch", "stable_baselines3", "transformers")
+    missing = [
+        module
+        for module in required_modules
+        if importlib.util.find_spec(module) is None
+    ]
+    if not (BASE_DIR / "experiments" / "MultimodalTransformer.py").is_file():
+        missing.append("prediction model code")
+    return missing
 
 
 # =========================================================
@@ -490,6 +503,7 @@ def health():
     return jsonify({
         "status": "ok",
         "tickers": TICKERS,
+        "prediction_available": not missing_prediction_runtime(),
         "default_model_path": str(DEFAULT_MODEL_PATH),
         "default_transformer_path": str(DEFAULT_TRANSFORMER_PATH),
     })
@@ -515,6 +529,16 @@ def dashboard_snapshot():
 
 @app.route("/api/predict", methods=["GET", "POST"])
 def predict():
+
+    missing = missing_prediction_runtime()
+    if missing:
+        return jsonify({
+            "error": (
+                "Prediction support is not installed in this backend image. "
+                "Use the optional backend-prediction image."
+            ),
+            "missing": missing,
+        }), 503
 
     if not FINNHUB_API_KEY:
         return jsonify({

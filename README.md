@@ -62,7 +62,15 @@ docker compose up -d --build
 docker compose ps
 ```
 
-Open the frontend at http://127.0.0.1:5173, MLflow at http://127.0.0.1:5001, Grafana at http://127.0.0.1:3000 (default login `admin` / `admin`), and Prometheus at http://127.0.0.1:9090. The backend health URL is http://127.0.0.1:5000/api/health. The first build can take several minutes.
+Open the frontend at http://127.0.0.1:5173, MLflow at http://127.0.0.1:5001, Grafana at http://127.0.0.1:3000 (default login `admin` / `admin`), and Prometheus at http://127.0.0.1:9090. The backend health URL is http://127.0.0.1:5002/api/health. The first build can take several minutes.
+
+The default backend image contains only API/runtime dependencies; it excludes PyTorch, Transformers, and Stable-Baselines3. `/api/health` reports `prediction_available: false`, and `/api/predict` responds with HTTP 503 when prediction support is absent. To opt in to the larger CPU prediction image, start the extra backend on port 5003:
+
+```powershell
+docker compose --profile prediction up -d --build backend-prediction
+```
+
+The optional image installs CPU-only PyTorch and prediction dependencies. It still needs the multimodal model/checkpoint files and Finnhub key described below. The MLflow service installs its server package at image-build time rather than every container start. The `MLOps_repe` and `.venv` directories are excluded from Docker build contexts.
 
 Prices can fall back to live data before MongoDB is populated. To populate MongoDB, run the one-time bootstrap:
 
@@ -107,7 +115,7 @@ npm ci
 npx vite dev --host 127.0.0.1 --port 5173
 ```
 
-Open the application at `http://127.0.0.1:5173`. The backend health endpoint is `http://127.0.0.1:5000/api/health`.
+Open the application at `http://127.0.0.1:5173`. The backend health endpoint is `http://127.0.0.1:5002/api/health`.
 
 To build the frontend:
 
@@ -136,6 +144,25 @@ mlflow ui --backend-store-uri sqlite:///mlflow.db --host 127.0.0.1 --port 5001
 DVC tracks the prepared dataset and training outputs. MLflow records parameters, Sharpe metrics, the selected model, the summary CSV, and trained model artifacts. Use `dvc dag` to show the stage graph and inspect `outputs/ensemble_summary.csv` for the generated summary.
 
 The BERT and multimodal scripts require external FinBERT/Finnhub resources and are kept under `experiments/`.
+
+## SPSA uncertainty experiment
+
+Run the exploratory PPO/SPSA study end-to-end:
+
+```powershell
+dvc repro spsa
+mlflow ui --backend-store-uri sqlite:///mlflow.db --host 127.0.0.1 --port 5001
+```
+
+For a tracked parameter variation, for example:
+
+```powershell
+dvc exp run --name spsa-c-010 --set-param spsa.perturbation_size=0.1 spsa
+```
+
+The SPSA pipeline prepares its own dataset for the five project tickers from 2018 through 2025, covering multiple market conditions without changing the baseline dataset. Change `spsa.data_start` and `spsa.data_end` in `params.yaml` for another period. It compares momentum, volatility, trend, trend-plus-volatility, trend with a turbulence overlay, and combined features using the same chronological train/validation/test split and PPO budget. All features are standardized from training data only. DVC records the data preparation and SPSA configuration and tracks the generated report and PPO models. MLflow records one run per feature family plus an aggregate comparison, including parameters, baseline and intervention metrics, uncertainty-quality metrics, data, reports, and models. SPSA sensitivity, action dispersion, and action sign flips are compared against next-step negative portfolio returns; each signal's intervention threshold is calibrated on validation data and tested on the later holdout. Intervention means keeping existing holdings rather than submitting a new action.
+
+The uncertainty scores are exploratory proxies rather than calibrated probabilities. Results depend on the dataset period, PPO training seed, and configured perturbation scale/sample count. Inspect `outputs/spsa_uncertainty/summary.json`, `uncertainty_quality.csv`, and `decision_metrics.csv`; adjust the `spsa` section in `params.yaml` to run a different DVC experiment.
 
 ## Quarterly baseline experiments
 

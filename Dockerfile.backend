@@ -7,7 +7,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 COPY requirements-backend.txt ./
-RUN pip install --upgrade pip && pip install --prefix=/install -r requirements-backend.txt
+RUN pip install --no-cache-dir --no-compile --prefix=/install -r requirements-backend.txt
 
 FROM python:3.11-slim AS runtime
 
@@ -19,8 +19,18 @@ COPY --from=builder /install /usr/local
 WORKDIR /app
 
 COPY backend ./backend
-COPY experiments ./experiments
 
 EXPOSE 5000
 
 CMD ["python", "-m", "backend.dashboard_backend"]
+
+FROM runtime AS prediction
+
+COPY requirements-prediction.txt ./
+RUN pip install --no-cache-dir --no-compile \
+        --index-url https://download.pytorch.org/whl/cpu torch && \
+    pip install --no-cache-dir --no-compile -r requirements-prediction.txt
+
+COPY experiments ./experiments
+
+FROM runtime AS final

@@ -10,3 +10,15 @@ train:
   validation_window: 15
   test_window: 30
   seed: 42
+spsa:
+  data_start: "2018-01-01"
+  data_end: "2026-01-01"
+  timesteps: 2000
+  train_fraction: 0.6
+  validation_fraction: 0.2
+  perturbation_samples: 5
+  perturbation_size: 0.05
+  threshold_quantile: 0.9
+  seed: 42
+  mlflow_experiment: spsa-uncertainty
+  feature_sets: momentum,volatility,trend,trend_volatility,trend_overlay,combined

@@ -1,8 +1,8 @@
 schema: '2.0'
 stages:
   prepare:
-    cmd: python -m experiments.prepare_data --tickers AAPL MSFT GOOGL AMZN META --start
-      2024-01-01 --end 2024-04-30 --output data/processed.csv
+    cmd: python -m experiments.prepare_data --tickers AAPL MSFT GOOGL AMZN META
+      --start 2024-01-01 --end 2024-04-30 --output data/processed.csv
     deps:
     - path: experiments/Baseline_yfinance.py
       hash: md5
@@ -29,9 +29,9 @@ stages:
       md5: 658acb7e28406d606bfcdc94cdf50fab
       size: 81964
   train:
-    cmd: python -m experiments.train --data data/processed.csv --output-dir outputs
-      --model-dir models/baseline --a2c-timesteps 5000 --ppo-timesteps 10000 
-      --ddpg-timesteps 5000 --rebalance-window 15 --validation-window 15 
+    cmd: python -m experiments.train --data data/processed.csv --output-dir
+      outputs --model-dir models/baseline --a2c-timesteps 5000 --ppo-timesteps
+      10000 --ddpg-timesteps 5000 --rebalance-window 15 --validation-window 15
       --test-window 30 --seed 42
     deps:
     - path: experiments/Baseline_yfinance.py
@@ -66,3 +66,68 @@ stages:
       hash: md5
       md5: ee472c085e4782ea749faad5bd487c96
       size: 501
+  prepare_spsa:
+    cmd: python -m experiments.prepare_spsa_data --tickers AAPL MSFT GOOGL AMZN
+      META --start 2018-01-01 --end 2026-01-01 --output data/spsa_processed.csv
+    deps:
+    - path: experiments/Baseline_yfinance.py
+      hash: md5
+      md5: 59719f4a434bb3a941096d028c16c812
+      size: 18950
+    - path: experiments/prepare_spsa_data.py
+      hash: md5
+      md5: 8cfd6df9ef764715e5eede5c20a73d61
+      size: 3912
+    params:
+      params.yaml:
+        spsa.data_end: '2026-01-01'
+        spsa.data_start: '2018-01-01'
+    outs:
+    - path: data/spsa_processed.csv
+      hash: md5
+      md5: 7398e944fed3e8a3ae4277df8d4f6720
+      size: 3840546
+  spsa:
+    cmd: python -m experiments.spsa_uncertainty --data data/spsa_processed.csv
+      --output-dir outputs/spsa_uncertainty --model-dir models/spsa --timesteps
+      2000 --train-fraction 0.6 --validation-fraction 0.2 --perturbation-samples
+      5 --perturbation-size 0.05 --threshold-quantile 0.9 --seed 42
+      --feature-sets
+      momentum,volatility,trend,trend_volatility,trend_overlay,combined
+      --experiment spsa-uncertainty
+    deps:
+    - path: data/spsa_processed.csv
+      hash: md5
+      md5: 7398e944fed3e8a3ae4277df8d4f6720
+      size: 3840546
+    - path: experiments/Baseline_yfinance.py
+      hash: md5
+      md5: 59719f4a434bb3a941096d028c16c812
+      size: 18950
+    - path: experiments/spsa_uncertainty.py
+      hash: md5
+      md5: d3926c54455f4e8b05faf59650a8dcaf
+      size: 26317
+    params:
+      params.yaml:
+        spsa.feature_sets:
+          momentum,volatility,trend,trend_volatility,trend_overlay,combined
+        spsa.mlflow_experiment: spsa-uncertainty
+        spsa.perturbation_samples: 5
+        spsa.perturbation_size: 0.05
+        spsa.seed: 42
+        spsa.threshold_quantile: 0.9
+        spsa.timesteps: 2000
+        spsa.train_fraction: 0.6
+        spsa.validation_fraction: 0.2
+    outs:
+    - path: models/spsa
+      hash: md5
+      md5: 235d5afce72642b8cb4cbcf8983c4cc3.dir
+      size: 1231592
+      nfiles: 6
+    - path: outputs/spsa_uncertainty
+      hash: md5
+      md5: a55d6ae038f8b92bb6292b614fb93cd6.dir
+      size: 1953261
+      nfiles: 10

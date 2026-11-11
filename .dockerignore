@@ -1,6 +1,7 @@
 .git
 .github
 .venv
+MLOps_repe
 __pycache__
 *.pyc
 .env

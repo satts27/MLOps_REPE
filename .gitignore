@@ -1,6 +1,7 @@
 __pycache__/
 *.pyc
 .venv/
+MLOps_repe/
 .env
 .env.*
 !.env.example
