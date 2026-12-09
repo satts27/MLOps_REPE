@@ -137,6 +137,25 @@ DVC tracks the prepared dataset and training outputs. MLflow records parameters,
 
 The BERT and multimodal scripts require external FinBERT/Finnhub resources and are kept under `experiments/`.
 
+## SPSA uncertainty experiment
+
+Run the exploratory PPO/SPSA study end-to-end:
+
+```powershell
+dvc repro spsa
+mlflow ui --backend-store-uri sqlite:///mlflow.db --host 127.0.0.1 --port 5001
+```
+
+For a tracked parameter variation, for example:
+
+```powershell
+dvc exp run --name spsa-c-010 --set-param spsa.perturbation_size=0.1 spsa
+```
+
+The SPSA pipeline prepares its own dataset for the five project tickers from 2018 through 2025, covering multiple market conditions without changing the baseline dataset. Change `spsa.data_start` and `spsa.data_end` in `params.yaml` for another period. It compares momentum, volatility, trend, trend-plus-volatility, trend with a turbulence overlay, and combined features using the same chronological train/validation/test split and PPO budget. All features are standardized from training data only. DVC records the data preparation and SPSA configuration and tracks the generated report and PPO models. MLflow records one run per feature family plus an aggregate comparison, including parameters, baseline and intervention metrics, uncertainty-quality metrics, data, reports, and models. SPSA sensitivity, action dispersion, and action sign flips are compared against next-step negative portfolio returns; each signal's intervention threshold is calibrated on validation data and tested on the later holdout. Intervention means keeping existing holdings rather than submitting a new action.
+
+The uncertainty scores are exploratory proxies rather than calibrated probabilities. Results depend on the dataset period, PPO training seed, and configured perturbation scale/sample count. Inspect `outputs/spsa_uncertainty/summary.json`, `uncertainty_quality.csv`, and `decision_metrics.csv`; adjust the `spsa` section in `params.yaml` to run a different DVC experiment.
+
 ## Quarterly baseline experiments
 
 Run the nine quarters from Q2 2024 through Q2 2026:

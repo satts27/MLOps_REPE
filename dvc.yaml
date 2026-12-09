@@ -19,3 +19,45 @@ stages:
     outs:
       - outputs/ensemble_summary.csv
       - models/baseline
+  prepare_spsa:
+    cmd: python -m experiments.prepare_spsa_data --tickers AAPL MSFT GOOGL AMZN META --start ${spsa.data_start} --end ${spsa.data_end} --output data/spsa_processed.csv
+    deps:
+      - experiments/prepare_spsa_data.py
+      - experiments/Baseline_yfinance.py
+    params:
+      - spsa.data_start
+      - spsa.data_end
+    outs:
+      - data/spsa_processed.csv
+  spsa:
+    cmd: >-
+      python -m experiments.spsa_uncertainty
+      --data data/spsa_processed.csv
+      --output-dir outputs/spsa_uncertainty
+      --model-dir models/spsa
+      --timesteps ${spsa.timesteps}
+      --train-fraction ${spsa.train_fraction}
+      --validation-fraction ${spsa.validation_fraction}
+      --perturbation-samples ${spsa.perturbation_samples}
+      --perturbation-size ${spsa.perturbation_size}
+      --threshold-quantile ${spsa.threshold_quantile}
+      --seed ${spsa.seed}
+      --feature-sets ${spsa.feature_sets}
+      --experiment ${spsa.mlflow_experiment}
+    deps:
+      - experiments/spsa_uncertainty.py
+      - experiments/Baseline_yfinance.py
+      - data/spsa_processed.csv
+    params:
+      - spsa.timesteps
+      - spsa.train_fraction
+      - spsa.validation_fraction
+      - spsa.perturbation_samples
+      - spsa.perturbation_size
+      - spsa.threshold_quantile
+      - spsa.seed
+      - spsa.mlflow_experiment
+      - spsa.feature_sets
+    outs:
+      - outputs/spsa_uncertainty
+      - models/spsa
