@@ -833,9 +833,12 @@ class MarketDataset(Dataset):
 
     def __len__(self):
 
-        return (
+        # The final row has no next-session return label and is inference-only.
+        return max(
+            0,
             len(self.df)
             - self.window_size
+            - 1
         )
 
     def __getitem__(self, idx):

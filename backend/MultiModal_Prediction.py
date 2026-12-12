@@ -184,7 +184,7 @@ def build_prediction_dataset(ticker, end_date, lookback_days):
     if len(dataset) <= 0:
         raise RuntimeError(
             "Not enough cleaned price rows to build a prediction window. "
-            f"Need more than {multimodal.WINDOW_SIZE} rows after indicators."
+            f"Need at least {multimodal.WINDOW_SIZE + 2} rows after indicators."
         )
 
     return final_df, dataset
@@ -214,10 +214,13 @@ def load_transformer(checkpoint_path):
 
 def get_latest_observation(transformer, dataset):
 
-    price_window, news_window, target = dataset[len(dataset) - 1]
-
-    price_window = price_window.unsqueeze(0).to(multimodal.DEVICE)
-    news_window = news_window.unsqueeze(0).to(multimodal.DEVICE)
+    # Inference has no future label; use the last complete window available.
+    price_window = torch.as_tensor(
+        dataset.price_data[-dataset.window_size:]
+    ).unsqueeze(0).to(multimodal.DEVICE)
+    news_window = torch.as_tensor(
+        np.stack(dataset.news_data[-dataset.window_size:])
+    ).unsqueeze(0).to(multimodal.DEVICE)
 
     with torch.no_grad():
         embedding, predicted_return, attention = transformer(
@@ -304,8 +307,9 @@ def predict_ticker(
     return {
         "Ticker": ticker,
         "Signal": signal,
-        "RL Action": round(action_value, 4),
-        "Transformer Return": round(transformer_return, 6),
+        "RL Action": action_value,
+        "Transformer Return": transformer_return,
+        "As Of Date": latest_row["datadate"].date(),
         "Latest Price Date": latest_row["datadate"].date(),
         "Latest Adj Close": round(float(latest_row["adjcp"]), 2),
         "Algorithm": algorithm,
@@ -431,6 +435,7 @@ def main():
                 "Signal": "ERROR",
                 "RL Action": np.nan,
                 "Transformer Return": np.nan,
+                "As Of Date": "",
                 "Latest Price Date": "",
                 "Latest Adj Close": np.nan,
                 "Algorithm": algorithm,

@@ -190,20 +190,29 @@ The nightly GitHub Actions job installs only `requirements-collector.txt`. The f
 
 ## GitHub Actions
 
-The workflow at `.github/workflows/nightly-ingestion.yml` runs the nightly collector at `01:15 UTC` (`06:45 IST`) and can also be started manually from the repository's **Actions** tab. Keep the workflow on the default branch for scheduled runs.
+The workflow at `.github/workflows/nightly-ingestion.yml` runs at `01:15 UTC` (`06:45 IST`) and can also be started manually from the repository's **Actions** tab. It serializes runs, downloads the configured model bundle, collects market/news data, generates forecasts, scores matured next-session outcomes, and logs a daily rolling quality snapshot to MLflow. Keep the workflow on the default branch for scheduled runs.
 
-Add these repository secrets before running it:
+Configure these repository Actions secrets before running the workflow:
 
 ```text
 MONGODB_URI
 FINNHUB_API_KEY
+MODEL_ARTIFACT_URL
+MLFLOW_TRACKING_URI
 ```
 
-The workflow executes:
+`MODEL_ARTIFACT_URL` must be a URL GitHub-hosted runners can download, preferably a short-lived signed URL stored as a secret. Its `.tar.gz` bundle must contain these repository-relative paths:
 
 ```text
-python -m ingestion.collect_market_data --profile nightly
+models/multimodal/window_60/A2C.zip
+outputs/multimodal_transformer_latest.pt
 ```
+
+The workflow fingerprints both files and saves each prediction in MongoDB's `online_predictions` collection, uniquely keyed by ticker, as-of session, model/checkpoint fingerprints, and horizon. Outcomes remain pending until the next available `market_data` session exists, then are scored idempotently. Forecast metrics include MAE, RMSE, bias, directional accuracy, and a zero-return baseline over the most recent 20 distinct trading dates. It also logs a paper-only simulation of the RL action as a continuous position, including net return after a 0.1% turnover cost, Sharpe, drawdown, turnover, exposure, and an equal-weight buy-and-hold comparison. These are evaluation metrics, not live executed trades.
+
+`MLFLOW_TRACKING_URI` must be reachable from GitHub-hosted runners and point to a persistent tracking server with artifact logging enabled. If the server requires HTTP basic authentication, also configure `MLFLOW_TRACKING_USERNAME` and `MLFLOW_TRACKING_PASSWORD`. The default Compose MLflow service is bound to the local machine and is not reachable by GitHub-hosted runners; use a secured remote MLflow deployment or a self-hosted runner with network access. Do not expose an unauthenticated tracking server publicly. The workflow logs under the `multimodal-online-quality` experiment; set `MLFLOW_EXPERIMENT_NAME` as a repository variable if you want another name.
+
+The prediction date is checked against the ingested adjusted close before saving. A missing/mismatched market row, stale model bundle, absent secret, failed prediction, or unavailable MLflow server fails the Action rather than silently publishing misleading quality results. The Action's step summary reports the current rolling metrics and sample count. Quality status remains `insufficient_data` until at least 20 forecast records have matured.
 
 ## Publish images to Docker Hub
 

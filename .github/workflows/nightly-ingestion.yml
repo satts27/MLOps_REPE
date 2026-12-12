@@ -1,4 +1,4 @@
-name: Nightly market ingestion
+name: Nightly ingestion and online model quality
 
 on:
   schedule:
@@ -6,9 +6,22 @@ on:
   workflow_dispatch:
 
 jobs:
-  collect:
+  online-quality:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 60
+    concurrency:
+      group: nightly-online-quality
+      cancel-in-progress: false
+    env:
+      MONGODB_URI: ${{ secrets.MONGODB_URI }}
+      MONGODB_DATABASE: mlops_repe
+      FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
+      MLFLOW_TRACKING_URI: ${{ secrets.MLFLOW_TRACKING_URI }}
+      MLFLOW_TRACKING_USERNAME: ${{ secrets.MLFLOW_TRACKING_USERNAME }}
+      MLFLOW_TRACKING_PASSWORD: ${{ secrets.MLFLOW_TRACKING_PASSWORD }}
+      MODEL_ARTIFACT_URL: ${{ secrets.MODEL_ARTIFACT_URL }}
+      MODEL_PATH: models/multimodal/window_60/A2C.zip
+      TRANSFORMER_CHECKPOINT: outputs/multimodal_transformer_latest.pt
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -19,12 +32,45 @@ jobs:
           python-version: "3.11"
           cache: pip
 
-      - name: Install collector dependencies
-        run: python -m pip install -r requirements-collector.txt
+      - name: Validate required secrets
+        run: |
+          for name in MONGODB_URI FINNHUB_API_KEY MLFLOW_TRACKING_URI MODEL_ARTIFACT_URL; do
+            if [ -z "${!name}" ]; then
+              echo "Required GitHub Actions secret is missing: $name" >&2
+              exit 1
+            fi
+          done
 
-      - name: Collect nightly market data
-        env:
-          MONGODB_URI: ${{ secrets.MONGODB_URI }}
-          MONGODB_DATABASE: mlops_repe
-          FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
-        run: python ingestion/collect_market_data.py --profile nightly
+      - name: Download versioned model artifacts
+        run: |
+          curl --fail --location --retry 3 "$MODEL_ARTIFACT_URL" \
+            --output "$RUNNER_TEMP/model-artifacts.tar.gz"
+          tar -xzf "$RUNNER_TEMP/model-artifacts.tar.gz" -C "$GITHUB_WORKSPACE"
+          test -s "$MODEL_PATH"
+          test -s "$TRANSFORMER_CHECKPOINT"
+
+      - name: Install data, prediction, and tracking dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch
+          python -m pip install -r requirements-collector.txt -r requirements-prediction.txt
+          python -m pip install 'mlflow>=2.12,<4'
+
+      - name: Collect latest market data and news
+        run: python -m ingestion.collect_market_data --profile nightly
+
+      - name: Generate daily forecasts
+        run: >-
+          python -m backend.MultiModal_Prediction
+          --model-path "$MODEL_PATH"
+          --transformer-checkpoint "$TRANSFORMER_CHECKPOINT"
+          --ticker ALL
+          --output-path outputs/multimodal_daily_predictions.csv
+
+      - name: Score outcomes and log quality to MLflow
+        run: >-
+          python -m experiments.online_quality
+          --predictions-csv outputs/multimodal_daily_predictions.csv
+          --model-path "$MODEL_PATH"
+          --transformer-checkpoint "$TRANSFORMER_CHECKPOINT"
+          --rolling-window 20
