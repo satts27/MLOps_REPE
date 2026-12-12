@@ -227,6 +227,38 @@ Credentials and local environment files are excluded from Docker build contexts.
 
 The workflow uses the official [Docker GitHub Actions](https://docs.docker.com/build/ci/github-actions/).
 
+## Jenkins CI/CD Pipeline
+
+In addition to GitHub Actions, this project includes a Jenkins-based CI/CD pipeline defined in the root-level `Jenkinsfile`.
+
+The Jenkins pipeline automates source code validation, frontend validation, Docker image building, and publishing images to Docker Hub.
+
+### Pipeline stages
+
+1. **Checkout:** Checks out the source code from the Git repository.
+2. **Environment Check:** Verifies Python, Node.js, npm, Docker, and Docker Compose availability.
+3. **Python Syntax Check:** Checks Python files in the backend, ingestion, and experiments directories.
+4. **Frontend Validation:** Installs dependencies, runs ESLint, and builds the frontend.
+5. **Docker Compose Validation:** Validates the Docker Compose configuration.
+6. **Build Docker Images:** Builds separate images for the backend, frontend, and collector.
+7. **Publish Docker Images:** Publishes the images to Docker Hub when the pipeline runs on the `main` branch.
+
+### Jenkins configuration
+
+**Prerequisites:**
+- Jenkins server with Git and Docker access.
+- Python 3.11.
+- Node.js 22 or newer and npm.
+- Docker Engine and Docker Compose v2.
+
+### Notes (Jenkins)
+
+- Jenkins complements the existing GitHub Actions workflows.
+- The scheduled nightly ingestion workflow remains managed by GitHub Actions.
+- Python syntax checks do not replace unit or integration tests.
+- Docker image publishing requires valid Jenkins credentials and the corresponding Docker Hub repositories.
+- This pipeline builds and publishes images; application deployment is a separate step.
+
 ## Docker
 
 Docker Compose runs the application services with these ports:
