@@ -11,6 +11,7 @@ pipeline {
         BACKEND_IMAGE  = 'mlops-repe-backend'
         FRONTEND_IMAGE = 'mlops-repe-frontend'
         COLLECTOR_IMAGE = 'mlops-repe-collector'
+        EMAIL_RECIPIENT = 'Abutalha.Maniyar@iiitb.ac.in'
     }
 
     stages {
@@ -144,17 +145,57 @@ pipeline {
         }
     }
 
-    post {
-        success {
-            echo 'MLOps_REPE Jenkins pipeline completed successfully!'
-        }
+   post {
+    success {
+        echo 'MLOps_REPE Jenkins pipeline completed successfully!'
 
-        failure {
-            echo 'Pipeline failed. Check the failed stage and console output.'
-        }
+        emailext(
+            subject: "SUCCESS: ${JOB_NAME} - Build #${BUILD_NUMBER}",
+            body: """
+Hello,
 
-        always {
-            echo 'Jenkins pipeline execution finished.'
-        }
+Your Jenkins pipeline completed successfully.
+
+Job: ${JOB_NAME}
+Build Number: ${BUILD_NUMBER}
+Status: SUCCESS
+
+Build URL: ${BUILD_URL}
+
+Regards,
+Jenkins CI/CD
+""",
+            to: "${EMAIL_RECIPIENT}"
+        )
     }
+
+    failure {
+        echo 'Pipeline failed. Check the failed stage and console output.'
+
+        emailext(
+            subject: "FAILURE: ${JOB_NAME} - Build #${BUILD_NUMBER}",
+            body: """
+Hello,
+
+Your Jenkins pipeline has failed.
+
+Job: ${JOB_NAME}
+Build Number: ${BUILD_NUMBER}
+Status: FAILURE
+
+Please check the console output:
+
+${BUILD_URL}console
+
+Regards,
+Jenkins CI/CD
+""",
+            to: "${EMAIL_RECIPIENT}"
+        )
+    }
+
+    always {
+        echo 'Jenkins pipeline execution finished.'
+    }
+}
 }
