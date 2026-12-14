@@ -19,6 +19,14 @@ spsa:
   perturbation_samples: 5
   perturbation_size: 0.05
   threshold_quantile: 0.9
+  robust:
+    modes: none,observation
+    train_noise_size: 0.05
+    stress_noise_size: 0.05
+    consistency_coef: 0.01
+    consistency_samples: 1
+    consistency_perturbation_size: 0.05
+    perturb_state_groups: market_features
   seed: 42
   mlflow_experiment: spsa-uncertainty
   feature_sets: momentum,volatility,trend,trend_volatility,trend_overlay,combined

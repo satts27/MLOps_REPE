@@ -40,6 +40,13 @@ stages:
       --validation-fraction ${spsa.validation_fraction}
       --perturbation-samples ${spsa.perturbation_samples}
       --perturbation-size ${spsa.perturbation_size}
+      --training-modes ${spsa.robust.modes}
+      --train-noise-size ${spsa.robust.train_noise_size}
+      --stress-noise-size ${spsa.robust.stress_noise_size}
+      --consistency-coef ${spsa.robust.consistency_coef}
+      --consistency-samples ${spsa.robust.consistency_samples}
+      --consistency-perturbation-size ${spsa.robust.consistency_perturbation_size}
+      --perturb-state-groups ${spsa.robust.perturb_state_groups}
       --threshold-quantile ${spsa.threshold_quantile}
       --seed ${spsa.seed}
       --feature-sets ${spsa.feature_sets}
@@ -54,6 +61,13 @@ stages:
       - spsa.validation_fraction
       - spsa.perturbation_samples
       - spsa.perturbation_size
+      - spsa.robust.modes
+      - spsa.robust.train_noise_size
+      - spsa.robust.stress_noise_size
+      - spsa.robust.consistency_coef
+      - spsa.robust.consistency_samples
+      - spsa.robust.consistency_perturbation_size
+      - spsa.robust.perturb_state_groups
       - spsa.threshold_quantile
       - spsa.seed
       - spsa.mlflow_experiment

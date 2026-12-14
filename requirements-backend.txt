@@ -6,7 +6,7 @@ numpy
 pandas
 pymongo
 python-dotenv
-stable-baselines3
+stable-baselines3>=2.9,<3
 ta
 torch
 transformers
